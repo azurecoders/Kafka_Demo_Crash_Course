@@ -1,0 +1,56 @@
+import { Kafka } from "kafkajs";
+
+const kafka = new Kafka({
+  clientId: "ipl-producer",
+  brokers: ["localhost:9092"],
+});
+const topic = "match-event";
+
+const MATCHES = {
+  1: { name: "MI VS CSK" },
+  2: { name: "RCB VS KKR" },
+};
+
+const PLAYERS = {
+  1: ["Rohit", "Suryakumar", "Hardik"],
+  2: ["Virat", "Maxwell", "DK"],
+};
+
+function randomOutcome() {
+  const outcomes = [0, 1, 2, 3, 4, 6, "W"];
+  return outcomes[Math.floor(Math.random() * outcomes.length)];
+}
+
+(async () => {
+  const producer = kafka.producer();
+  await producer.connect();
+
+  for (let ball = 1; ball <= 12; ball++) {
+    for (const matchId of [1, 2]) {
+      const batsman =
+        PLAYERS[matchId][Math.floor(Math.random() * PLAYERS[matchId].length)];
+      const out = randomOutcome();
+      const isWicket = out == "W";
+      const runs = isWicket ? 0 : out;
+
+      const event = {
+        matchId,
+        matchName: MATCHES[matchId].name,
+        ball,
+        batsman,
+        runs,
+        isWicket,
+        at: new Date().toISOString(),
+      };
+
+      await producer.send({
+        topic,
+        messages: [{ key: String(matchId), value: JSON.stringify(event) }],
+      });
+
+      await new Promise((r) => setTimeout(r, 800));
+    }
+  }
+  await producer.disconnect();
+  console.log("✅ producer finished");
+})();
